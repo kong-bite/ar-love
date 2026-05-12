@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR告白 - 我爱你冯文慧 💕</title>
+    <style>
+        :root {
+            --pink: #ff6b9d;
+            --pink-light: #ffb3cc;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #000;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        #ar-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #000;
+        }
+        /* 加载画面 */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            background: linear-gradient(135deg, #1a0a0f 0%, #2d0a1a 30%, #1a0a14 60%, #0d0a1a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.6s ease;
+        }
+        #loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loading-heart {
+            font-size: 60px;
+            animation: heartbeat 0.8s infinite;
+        }
+        @keyframes heartbeat {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            15% {
+                transform: scale(1.25);
+            }
+            30% {
+                transform: scale(1);
+            }
+            45% {
+                transform: scale(1.15);
+            }
+            60% {
+                transform: scale(1);
+            }
+        }
+        .loading-text {
+            color: #ffb3cc;
+            font-size: 18px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 107, 157, 0.2);
+            border-top-color: #ff6b9d;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        /* 启动按钮 */
+        .start-btn {
+            background: #ff6b9d;
+            color: #fff;
+            border: none;
+            padding: 14px 36px;
+            font-size: 18px;
+            border-radius: 30px;
+            margin-top: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(255, 107, 157, 0.5);
+            animation: pulse-btn 1.8s ease-in-out infinite;
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+        @keyframes pulse-btn {
+            0%,
+            100% {
+                box-shadow: 0 0 20px rgba(255, 107, 157, 0.4);
+            }
+            50% {
+                box-shadow: 0 0 45px rgba(255, 107, 157, 0.8);
+            }
+        }
+        /* 底部提示 */
+        #info-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 100%);
+            padding: 25px 20px 20px;
+            text-align: center;
+            pointer-events: none;
+        }
+        #info-bar .title {
+            color: #ffb3cc;
+            font-size: 15px;
+            letter-spacing: 1px;
+        }
+        #info-bar .subtitle {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 11px;
+            margin-top: 4px;
+        }
+        /* 标记预览 */
+        #marker-preview {
+            position: fixed;
+            bottom: 100px;
+            right: 16px;
+            z-index: 60;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid rgba(255, 107, 157, 0.4);
+            border-radius: 16px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        #marker-preview canvas {
+            width: 70px;
+            height: 70px;
+            border-radius: 8px;
+        }
+        #marker-preview .hint {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 9px;
+            text-align: center;
+        }
+        /* 状态指示器 */
+        #status-dot {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 70;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            padding: 8px 16px;
+        }
+        #status-dot .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff4444;
+            transition: all 0.4s;
+        }
+        #status-dot .dot.active {
+            background: #44ff88;
+            box-shadow: 0 0 16px rgba(68, 255, 136, 0.8);
+            animation: pulse-dot 1.5s infinite;
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                box-shadow: 0 0 10px rgba(68, 255, 136, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 24px rgba(68, 255, 136, 1);
+            }
+        }
+        #status-dot .label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
+        }
+        /* 错误/超时提示 */
+        #error-toast {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            background: rgba(0, 0, 0, 0.9);
+            color: #ffb3cc;
+            padding: 16px 22px;
+            border-radius: 16px;
+            text-align: center;
+            font-size: 13px;
+            display: none;
+            border: 1px solid rgba(255, 107, 157, 0.6);
+            pointer-events: auto;
+        }
+        #error-toast button {
+            margin-top: 10px;
+            background: #ff6b9d;
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="ar-container"></div>
+
+    <!-- 加载画面（带启动按钮） -->
+    <div id="loading-overlay">
+        <div class="loading-heart">💖</div>
+        <div class="loading-text" id="loading-text">点击下方按钮<br>开启浪漫 AR 之旅</div>
+        <button class="start-btn" id="start-btn">✨ 开启摄像头 ✨</button>
+    </div>
+
+    <!-- 状态指示器 -->
+    <div id="status-dot">
+        <div class="dot" id="dot"></div>
+        <span class="label" id="status-label">等待开启...</span>
+    </div>
+
+    <!-- 标记预览 -->
+    <div id="marker-preview" title="点击放大标记">
+        <canvas id="marker-canvas" width="140" height="140"></canvas>
+        <div class="hint">📱 扫描此标记</div>
+    </div>
+
+    <!-- 底部信息 -->
+    <div id="info-bar">
+        <div class="title">💕 我爱你冯文慧 💕</div>
+        <div class="subtitle">请将摄像头对准 Hiro 标记观看 AR 动画</div>
+    </div>
+
+    <!-- 错误/超时提示条 -->
+    <div id="error-toast">
+        <span id="toast-text"></span>
+        <button id="toast-retry">重试</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/three.js/build/ar-threex.js"></script>
+
+    <script>
+        (function() {
+            const loadingOverlay = document.getElementById('loading-overlay');
+            const loadingText = document.getElementById('loading-text');
+            const startBtn = document.getElementById('start-btn');
+            const statusDot = document.getElementById('dot');
+            const statusLabel = document.getElementById('status-label');
+            const errorToast = document.getElementById('error-toast');
+            const toastText = document.getElementById('toast-text');
+            const toastRetry = document.getElementById('toast-retry');
+            const markerCanvas = document.getElementById('marker-canvas');
+
+            // ---------- 绘制 Hiro 标记 ----------
+            function drawMarker() {
+                const ctx = markerCanvas.getContext('2d');
+                const s = 140,
+                    b = 20,
+                    ib = 10;
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, s, s);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(b, b, s - b * 2, s - b * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(b + ib, b + ib, s - b * 2 - ib * 2, s - b * 2 - ib * 2);
+                const cx = s / 2,
+                    cy = s / 2,
+                    pw = (s - b * 2 - ib * 2) / 3;
+                ctx.fillStyle = '#000';
+                const cw = pw * 1.2;
+                ctx.fillRect(cx - cw / 2, cy - cw / 2, cw, cw);
+                const cs = pw * 0.7,
+                    off = pw * 1.1;
+                ctx.fillRect(cx - off - cs / 2, cy - off - cs / 2, cs, cs);
+                ctx.fillRect(cx + off - cs / 2, cy - off - cs / 2, cs, cs);
+                ctx.fillRect(cx - off - cs / 2, cy + off - cs / 2, cs, cs);
+                ctx.fillRect(cx + off - cs / 2, cy + off - cs / 2, cs * 0.8, cs);
+                ctx.fillRect(cx + off - cs / 2, cy + off - cs / 2, cs, cs * 0.5);
+                const ew = pw * 0.35,
+                    eh = pw * 0.5;
+                ctx.fillRect(cx - ew / 2, b + ib + 5, ew, eh);
+                ctx.fillRect(cx - ew / 2, s - b - ib - 5 - eh, ew, eh);
+                ctx.fillRect(b + ib + 5, cy - ew / 2, eh, ew);
+                ctx.fillRect(s - b - ib - 5 - eh, cy - ew / 2, eh, ew);
+            }
+            drawMarker();
+
+            // 标记点击放大
+            document.getElementById('marker-preview').addEventListener('click', () => {
+                const big = document.createElement('canvas');
+                big.width = big.height = 400;
+                const bctx = big.getContext('2d');
+                bctx.drawImage(markerCanvas, 0, 0, 400, 400);
+                const overlay = document.createElement('div');
+                overlay.style.cssText =
+                    'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:300;display:flex;align-items:center;justify-content:center;flex-direction:column;';
+                big.style.width = '280px';
+                big.style.height = '280px';
+                big.style.borderRadius = '12px';
+                const tip = document.createElement('p');
+                tip.textContent = '📱 用摄像头扫描此标记';
+                tip.style.cssText = 'color:#ffb3cc;margin-top:20px;';
+                overlay.appendChild(big);
+                overlay.appendChild(tip);
+                overlay.addEventListener('click', () => overlay.remove());
+                document.body.appendChild(overlay);
+            });
+
+            // ---------- 协议检测 ----------
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+                loadingText.innerHTML = '⚠️ 需要 HTTPS 链接<br><small style="color:#ff99aa">请部署到 Netlify 或 GitHub Pages</small>';
+                startBtn.style.display = 'none';
+                return;
+            }
+
+            // ---------- Three.js 场景 ----------
+            const scene = new THREE.Scene();
+            const camera = new THREE.Camera();
+            scene.add(camera);
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            document.getElementById('ar-container').appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffccdd, 1.5));
+            const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+            dir.position.set(0.5, 1, 0.8);
+            scene.add(dir);
+            scene.add(new THREE.PointLight(0xff6b9d, 2, 3).translateX(0).translateY(0.5).translateZ(0.5));
+            scene.add(new THREE.PointLight(0xffb3cc, 1.5, 2).translateX(0.3).translateY(0.3).translateZ(-0.3));
+
+            const loveGroup = new THREE.Group();
+            loveGroup.visible = false;
+            scene.add(loveGroup);
+
+            // 文字纹理
+            const textCanvas = document.createElement('canvas');
+            textCanvas.width = 1024;
+            textCanvas.height = 200;
+            const tctx = textCanvas.getContext('2d');
+            tctx.clearRect(0, 0, 1024, 200);
+            const gradient = tctx.createLinearGradient(162, 60, 862, 140);
+            gradient.addColorStop(0, '#ff9ec4');
+            gradient.addColorStop(0.5, '#ff3d7f');
+            gradient.addColorStop(1, '#ffb3cc');
+            tctx.font = 'bold 88px "PingFang SC","Microsoft YaHei"';
+            tctx.textAlign = 'center';
+            tctx.textBaseline = 'middle';
+            tctx.shadowColor = 'rgba(255,50,100,0.8)';
+            tctx.shadowBlur = 25;
+            tctx.fillStyle = gradient;
+            tctx.fillText('我爱你冯文慧', 512, 100);
+            const textTex = new THREE.CanvasTexture(textCanvas);
+            const textPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.6, 0.32),
+                new THREE.MeshBasicMaterial({ map: textTex, transparent: true, side: THREE.DoubleSide })
+            );
+            textPlane.position.set(0, 0.35, 0);
+            loveGroup.add(textPlane);
+
+            // 心形
+            const shape = new THREE.Shape();
+            for (let i = 0; i <= 60; i++) {
+                const t = (i / 60) * Math.PI * 2;
+                const x = 16 * Math.pow(Math.sin(t), 3) * 0.014;
+                const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.014;
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            const heartGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02,
+                bevelSize: 0.02 });
+            heartGeo.center();
+            const heartMesh = new THREE.Mesh(heartGeo, new THREE.MeshStandardMaterial({
+                color: '#e7445f',
+                roughness: 0.25,
+                metalness: 0.1,
+                emissive: '#330010'
+            }));
+            heartMesh.position.set(0, 0.65, 0);
+            loveGroup.add(heartMesh);
+
+            // 粒子
+            const pGeo = new THREE.BufferGeometry();
+            const count = 200;
+            const posArr = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i += 3) {
+                const a = Math.random() * Math.PI * 2,
+                    r = 0.3 + Math.random() * 0.8;
+                posArr[i] = Math.cos(a) * r;
+                posArr[i + 1] = -0.3 + Math.random() * 1.2;
+                posArr[i + 2] = Math.sin(a) * r - 0.1;
+            }
+            pGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+                size: 0.04,
+                color: '#ff99aa',
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            }));
+            particles.position.set(0, 0.35, 0);
+            loveGroup.add(particles);
+
+            // 光晕
+            const glowTex = (() => {
+                const c = document.createElement('canvas');
+                c.width = c.height = 128;
+                const ctx = c.getContext('2d');
+                const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+                g.addColorStop(0, '#ffb3cc');
+                g.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 128, 128);
+                return new THREE.CanvasTexture(c);
+            })();
+            [
+                { x: 0, y: 0.65, z: 0, s: 0.6 },
+                { x: 0, y: 0.35, z: 0.05, s: 1.0 }
+            ].forEach(p => {
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: glowTex,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    opacity: 0.5
+                }));
+                sp.position.set(p.x, p.y, p.z);
+                sp.scale.set(p.s, p.s, 1);
+                loveGroup.add(sp);
+            });
+
+            // ---------- AR 状态 ----------
+            let arToolkitSource, arToolkitContext, markerControls;
+            let markerVisible = false;
+            let cameraTimeout = null;
+            let cameraStarted = false;
+
+            function showToast(msg) {
+                toastText.textContent = msg;
+                errorToast.style.display = 'block';
+            }
+
+            function hideToast() {
+                errorToast.style.display = 'none';
+            }
+
+            toastRetry.addEventListener('click', () => {
+                hideToast();
+                // 重置状态，重新启动
+                if (cameraTimeout) clearTimeout(cameraTimeout);
+                if (arToolkitSource && arToolkitSource.domElement) {
+                    arToolkitSource.domElement.remove();
+                }
+                cameraStarted = false;
+                loadingText.innerHTML = '正在启动摄像头...';
+                statusLabel.textContent = '等待摄像头授权...';
+                statusDot.classList.remove('active');
+                initAR();
+            });
+
+            function initAR() {
+                if (cameraStarted) return;
+                cameraStarted = true;
+
+                arToolkitSource = new THREEx.ArToolkitSource({
+                    sourceType: 'webcam',
+                    displayWidth: window.innerWidth,
+                    displayHeight: window.innerHeight,
+                });
+
+                // 设置超时 (12秒)
+                cameraTimeout = setTimeout(() => {
+                    if (!arToolkitContext || !arToolkitContext.ready) {
+                        showToast('⏰ 摄像头响应超时，请检查权限弹窗并重试');
+                        loadingOverlay.classList.add('hidden');
+                        statusLabel.textContent = '摄像头超时';
+                        cameraStarted = false;
+                    }
+                }, 12000);
+
+                arToolkitSource.init(
+                    function onReady() {
+                        clearTimeout(cameraTimeout);
+                        console.log('摄像头就绪');
+                        statusLabel.textContent = '摄像头就绪，寻找标记...';
+                        // 初始化 AR 引擎
+                        arToolkitContext = new THREEx.ArToolkitContext({
+                            cameraParametersUrl: 'https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/data/data/camera_para.dat',
+                            detectionMode: 'mono_and_matrix',
+                        });
+                        arToolkitContext.init(
+                            function() {
+                                arToolkitSource.copyElementSizeTo(renderer.domElement);
+                                markerControls = new THREEx.ArMarkerControls(arToolkitContext, camera, {
+                                    type: 'pattern',
+                                    patternUrl: 'https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/data/data/patt.hiro',
+                                });
+                                markerControls.onMarkerFound = () => {
+                                    markerVisible = true;
+                                    loveGroup.visible = true;
+                                    statusDot.classList.add('active');
+                                    statusLabel.textContent = '✨ 已检测到标记';
+                                };
+                                markerControls.onMarkerLost = () => {
+                                    markerVisible = false;
+                                    loveGroup.visible = false;
+                                    statusDot.classList.remove('active');
+                                    statusLabel.textContent = '寻找标记中...';
+                                };
+                                loadingOverlay.classList.add('hidden');
+                                hideToast();
+                                requestAnimationFrame(renderLoop);
+                            },
+                            function(err) {
+                                clearTimeout(cameraTimeout);
+                                showToast('AR引擎初始化失败，请检查网络后重试');
+                                loadingOverlay.classList.add('hidden');
+                                cameraStarted = false;
+                            }
+                        );
+                    },
+                    function(err) {
+                        clearTimeout(cameraTimeout);
+                        cameraStarted = false;
+                        let msg = '无法启动摄像头，请确认已授权并刷新';
+                        if (err && err.name === 'NotAllowedError') {
+                            msg = '相机权限被拒绝，请在浏览器设置中允许后刷新';
+                        } else if (err && err.name === 'NotFoundError') {
+                            msg = '未检测到摄像头设备';
+                        }
+                        showToast(msg);
+                        loadingOverlay.classList.add('hidden');
+                        statusLabel.textContent = '摄像头错误';
+                    }
+                );
+            }
+
+            function renderLoop() {
+                requestAnimationFrame(renderLoop);
+                if (arToolkitSource && arToolkitSource.ready) {
+                    arToolkitSource.copyElementSizeTo(renderer.domElement);
+                }
+                if (arToolkitContext && arToolkitContext.ready) {
+                    arToolkitContext.update(arToolkitSource.domElement);
+                }
+                if (markerVisible) {
+                    const t = performance.now() * 0.001;
+                    heartMesh.scale.setScalar(1 + Math.sin(t * 8) * 0.08);
+                    textPlane.position.y = 0.35 + Math.sin(t * 3) * 0.03;
+                    particles.rotation.y += 0.01;
+                }
+                renderer.render(scene, camera);
+            }
+
+            // ---------- 用户点击启动 ----------
+            startBtn.addEventListener('click', () => {
+                loadingText.innerHTML = '正在启动摄像头...';
+                startBtn.style.display = 'none';
+                statusLabel.textContent = '等待摄像头授权...';
+                hideToast();
+                initAR();
+            });
+
+            // 窗口大小调整
+            window.addEventListener('resize', () => {
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                if (arToolkitSource && arToolkitSource.ready) {
+                    arToolkitSource.onResizeElement();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
